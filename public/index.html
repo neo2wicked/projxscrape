@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram Scraper</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      width: 90%;
+      max-width: 500px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    .section {
+      margin-top: 30px;
+      padding-top: 30px;
+      border-top: 2px solid #e2e8f0;
+    }
+
+    .section:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      background: #5a67d8;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s;
+      margin-bottom: 15px;
+    }
+
+    button:hover {
+      background: #4c51bf;
+    }
+
+    button:disabled {
+      background: #cbd5e0;
+      cursor: not-allowed;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 15px;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 16px;
+      margin-bottom: 15px;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #5a67d8;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .stat {
+      text-align: center;
+      padding: 15px;
+      background: #f7fafc;
+      border-radius: 10px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #5a67d8;
+    }
+
+    .stat-label {
+      color: #718096;
+      font-size: 14px;
+      margin-top: 5px;
+    }
+
+    .results {
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 20px;
+      padding: 15px;
+      background: #f7fafc;
+      border-radius: 10px;
+    }
+
+    .user-item {
+      padding: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .user-item:last-child {
+      border-bottom: none;
+    }
+
+    .loading {
+      text-align: center;
+      color: #718096;
+      padding: 20px;
+    }
+
+    .error {
+      background: #fed7d7;
+      color: #c53030;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+
+    .success {
+      background: #c6f6d5;
+      color: #22543d;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+
+    .info {
+      background: #e3f2fd;
+      color: #1565c0;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+
+    .download-btn {
+      background: #28a745;
+      margin-top: 10px;
+    }
+
+    .download-btn:hover {
+      background: #218838;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📸 Instagram Scraper</h1>
+
+    <div class="section">
+      <h2>Login to Instagram</h2>
+      <button id="loginBtn" onclick="login()">Login with Instagram</button>
+      <div id="loginStatus"></div>
+    </div>
+
+    <div class="section" id="scrapeSection" style="display: none;">
+      <h2>Search Account</h2>
+      <input type="text" id="username" placeholder="Enter Instagram username">
+      <button id="lookupBtn" onclick="lookupAccount()">Lookup Account</button>
+
+      <div id="accountStats"></div>
+    </div>
+
+    <div class="section" id="followersSection" style="display: none;">
+      <h2>Get Followers</h2>
+      <input type="number" id="limit" placeholder="Number of followers (min 100)" value="100" min="100">
+      <select id="format">
+        <option value="json">JSON Format</option>
+        <option value="csv">CSV Format</option>
+      </select>
+      <button id="followersBtn" onclick="getFollowers()">Get Followers</button>
+      <button id="followingBtn" onclick="getFollowing()">Get Following</button>
+
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <script>
+    let isLoggedIn = false;
+
+    // Check login status on page load
+    window.onload = async function() {
+      await checkLoginStatus();
+    };
+
+    async function checkLoginStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        if (data.loggedIn) {
+          showLoggedInState();
+        } else {
+          showLoggedOutState();
+        }
+      } catch (error) {
+        console.error('Status check failed:', error);
+      }
+    }
+
+    async function login() {
+      const loginBtn = document.getElementById('loginBtn');
+      const loginStatus = document.getElementById('loginStatus');
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Opening Browser...';
+      loginStatus.innerHTML = '<div class="info">Please login in the browser window that opened...</div>';
+
+      try {
+        const res = await fetch('/api/login', { method: 'POST' });
+        const data = await res.json();
+
+        if (data.success) {
+          showLoggedInState();
+          loginStatus.innerHTML = '<div class="success">✅ Successfully logged in!</div>';
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (error) {
+        loginStatus.innerHTML = `<div class="error">❌ Login failed: ${error.message}</div>`;
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login with Instagram';
+      }
+    }
+
+    function showLoggedInState() {
+      isLoggedIn = true;
+      document.getElementById('loginBtn').textContent = '✅ Logged In';
+      document.getElementById('loginBtn').disabled = true;
+      document.getElementById('scrapeSection').style.display = 'block';
+      document.getElementById('followersSection').style.display = 'block';
+    }
+
+    function showLoggedOutState() {
+      isLoggedIn = false;
+      document.getElementById('loginBtn').textContent = 'Login with Instagram';
+      document.getElementById('loginBtn').disabled = false;
+      document.getElementById('scrapeSection').style.display = 'none';
+      document.getElementById('followersSection').style.display = 'none';
+    }
+
+    async function lookupAccount() {
+      const username = document.getElementById('username').value.trim();
+      if (!username) {
+        alert('Please enter a username');
+        return;
+      }
+
+      const statsDiv = document.getElementById('accountStats');
+      statsDiv.innerHTML = '<div class="loading">Loading...</div>';
+
+      try {
+        const res = await fetch(`/api/lookup/${username}`);
+        const data = await res.json();
+
+        if (data.username) {
+          statsDiv.innerHTML = `
+            <div class="stats">
+              <div class="stat">
+                <div class="stat-value">${data.posts.toLocaleString()}</div>
+                <div class="stat-label">Posts</div>
+              </div>
+              <div class="stat">
+                <div class="stat-value">${data.followers.toLocaleString()}</div>
+                <div class="stat-label">Followers</div>
+              </div>
+              <div class="stat">
+                <div class="stat-value">${data.following.toLocaleString()}</div>
+                <div class="stat-label">Following</div>
+              </div>
+            </div>
+          `;
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (error) {
+        statsDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+      }
+    }
+
+    async function getFollowers() {
+      await scrapeUsers('followers');
+    }
+
+    async function getFollowing() {
+      await scrapeUsers('following');
+    }
+
+    async function scrapeUsers(type) {
+      const username = document.getElementById('username').value.trim();
+      const limit = parseInt(document.getElementById('limit').value) || 100;
+      const format = document.getElementById('format').value;
+
+      if (!username) {
+        alert('Please enter a username first');
+        return;
+      }
+
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = `<div class="loading">Fetching ${type}... This may take a few minutes</div>`;
+
+      try {
+        const res = await fetch(`/api/${type}/${username}?limit=${limit}`);
+        const data = await res.json();
+
+        if (Array.isArray(data)) {
+          // Export the data
+          const exportRes = await fetch('/api/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data, username, type, format })
+          });
+
+          const exportData = await exportRes.json();
+
+          if (exportData.success) {
+            resultsDiv.innerHTML = `
+              <div class="success">
+                ✅ Found ${data.length} ${type} for @${username}
+              </div>
+              <button class="download-btn" onclick="window.open('${exportData.downloadUrl}', '_blank')">
+                📥 Download ${format.toUpperCase()} (${data.length} users)
+              </button>
+              <div class="results">
+                ${data.slice(0, 10).map(user => `
+                  <div class="user-item">
+                    <strong>@${user.username}</strong>
+                    ${user.name ? ` - ${user.name}` : ''}
+                  </div>
+                `).join('')}
+                ${data.length > 10 ? `<div class="user-item">... and ${data.length - 10} more</div>` : ''}
+              </div>
+            `;
+          } else {
+            throw new Error(exportData.error);
+          }
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (error) {
+        resultsDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>

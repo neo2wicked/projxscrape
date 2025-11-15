@@ -1,0 +1,27 @@
+{
+  "name": "instagram-scraper",
+  "version": "1.0.0",
+  "description": "Simple Instagram scraper for followers and following",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "web": "node src/server.js",
+    "build": "echo 'Build complete'"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "csv-writer": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.21.2",
+    "inquirer": "^9.2.0",
+    "ora": "^7.0.0",
+    "puppeteer": "^21.0.0",
+    "puppeteer-core": "^21.0.0",
+    "@sparticuz/chromium": "^141.0.0",
+    "axios": "^1.6.0"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
